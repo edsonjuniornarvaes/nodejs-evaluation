@@ -1,38 +1,78 @@
-<h1 align="center">NLW Heat - Node.js</h1>
+# NLW Heat — Node.js (`nodejs-evaluation`)
 
-<p align="center">
-  <a href="#-tecnologias">Tecnologias</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
-  <a href="#-como-executar">Como executar</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
-  <a href="#-licença">Licença</a>
-</p>
+API do NLW Heat (Rocketseat, DoWhile 2021): login com GitHub (OAuth + JWT),
+mural de mensagens com as 3 últimas, envio de mensagem autenticado e
+broadcast em tempo real via Socket.io (evento `new_message`).
+É o backend dos projetos irmãos `reactjs-evaluation` (web) e
+`reactnative-evaluation` (mobile).
 
-<p align="center">
-  <img alt="License" src="https://img.shields.io/static/v1?label=license&message=MIT&color=8257E5&labelColor=000000">
-  <img src="https://img.shields.io/static/v1?label=NLW&message=Heat&color=8257E5&labelColor=000000" alt="NLW Heat" />
-</p>
+## Stack
 
-## ✨ Tecnologias
+- Node.js + TypeScript 5.9 + Express 5 + cors
+- Prisma 7 (client gerado em `src/generated/prisma`, ignorado no git) com
+  driver adapter `@prisma/adapter-better-sqlite3` + SQLite
+- Socket.io 4, jsonwebtoken 9, axios 1 (GitHub API), dotenv
+- tsx (dev)
 
-Esse projeto foi desenvolvido com as seguintes tecnologias:
+## Como rodar
 
-- [TypeScript](https://www.typescriptlang.org/)
-- [Express](https://expressjs.com/pt-br/)
-- [Prisma](https://www.prisma.io/)
-- [JSON Web Token](https://jwt.io/)
-- [Socket.IO](https://socket.io/)
+Pré-requisitos: Node.js atual (validado com Node 24) e um app OAuth do
+GitHub (callback para a sua URL).
 
-## 🚀 Como executar
+```bash
+npm install
+# .env (não versionado):
+# GITHUB_CLIENT_ID=...
+# GITHUB_CLIENT_SECRET=...
+# JWT_SECRET=...
+# DATABASE_URL=file:./prisma/dev.db   (opcional; esse é o padrão)
+npx prisma db push     # cria as tabelas no SQLite (ver Status sobre migrations)
+npm run dev            # porta 4000
+```
 
-> Obs.: Nesse projeto temos autenticação via OAuth com o GitHub
+Rotas: `GET /github` (redirect OAuth), `GET /signin/callback`,
+`POST /authenticate`, `POST /messages` (autenticado),
+`GET /messages/last3`, `GET /profile` (autenticado).
 
-- Clone o repositório e acesse a pasta;
-- Faça uma copia do arquivo `.env.example` para `.env` e preencha com as suas credenciais do GitHub;
-- Instale as dependências com `yarn`;
-- Executa as migrations com `yarn prisma migrate dev`;
-- Inicie o servidor com `yarn dev`;
+## Scripts
 
-A aplicação pode ser acessada em [`localhost:4000`](http://localhost:4000).
+| Script | O que faz |
+| --- | --- |
+| `npm run dev` | Servidor em desenvolvimento (tsx watch, porta 4000) |
+| `npm run build` | `prisma generate && tsc` (saída em `dist/`) |
+| `npm start` | `node dist/server.js` |
+| `npm run typecheck` | `tsc --noEmit` (requer client gerado) |
+| `npm run prisma:generate` / `prisma:migrate` | Prisma CLI |
 
-## 📄 Licença
+## Estrutura
 
-Esse projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+```
+prisma/
+  schema.prisma          # User e Message (tabelas users/messages)
+  migrations/            # histórico de 2021 (ver Status)
+  dev.db                 # SQLite versionado da época (não usar em produção)
+prisma.config.ts         # config do Prisma 7
+src/
+  app.ts                 # Express + HTTP + Socket.io + rotas OAuth
+  server.ts              # listen na porta 4000
+  routes.ts
+  controllers/ services/ # AuthenticateUser, CreateMessage, GetLast3, Profile
+  middleware/ensureAuthenticated.ts
+  prisma/index.ts        # PrismaClient com adapter better-sqlite3
+  @types/express/        # request.user_id
+public/                  # página estática de teste do OAuth
+```
+
+## Status
+
+Projeto de estudo, atualizado em 2026-12-21: Prisma 3 → 7 (config nova,
+driver adapter SQLite, client gerado), Express 4 → 5, jsonwebtoken 8 → 9,
+TypeScript 4.4 → 5.9, `ts-node-dev` → tsx, stubs `@types/axios` e
+`@types/socket.io` removidos. Validado com `npm run build`,
+`prisma db push` em SQLite temporário e smoke test do servidor
+(`GET /messages/last3` → `[]`).
+Atenção pré-existente: há migrations duplicadas de 2021
+(`create_user`/`create_messages` duas vezes), então `prisma migrate deploy`
+num banco novo falha — use `prisma db push` ou limpe o histórico de
+migrations. Sem testes automatizados.
+Lockfile: `package-lock.json` (npm); `yarn.lock` legado removido.
